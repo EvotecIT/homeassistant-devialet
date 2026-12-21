@@ -44,7 +44,8 @@ jobs:
           if [ "${{ matrix.homeassistant }}" = "2026.7.2" ]; then
             python -m pip install -r requirements-test-minimum.txt
           else
-            python -m pip install -e .[test] "homeassistant==2026.10.2" "pytest-homeassistant-custom-component==0.13.373"
+            # Match the Bluetooth manifest for HA 2026.10.2.
+            python -m pip install -e .[test] "homeassistant==2026.10.2" "pytest-homeassistant-custom-component==0.13.373" "habluetooth==7.1.2"
           fi
 
       - name: Ruff

@@ -136,3 +136,10 @@ For a native app connected to the same Home Assistant setup:
   on iPhone, iPad, Apple Watch, and Mac.
 
 Neither app is required to use this project.
+
+### Support diagnostics
+
+Download diagnostics from the integration entry before reloading. The report shows
+software versions, the effective polling interval and the last update result. A cached
+snapshot can outlive a failed update. Error details are limited to the exception type.
+Review the report before sharing it.

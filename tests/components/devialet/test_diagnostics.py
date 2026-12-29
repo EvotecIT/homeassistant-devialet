@@ -36,6 +36,8 @@ async def test_downloaded_diagnostics_are_serializable_and_redacted(
     text = await response.text()
     assert TEST_HOST not in text and TEST_SERIAL not in text
     downloaded = await response.json()
+    assert downloaded["data"]["health"]["last_update_success"] is True
+    assert downloaded["data"]["environment"]["integration_version"]
     assert downloaded["data"]["snapshot"]["device"]["serial"] == REDACTED
     assert downloaded["data"]["snapshot"]["device"]["model"] == "Dione"
     assert mock_config_entry.runtime_data.data.device.serial == TEST_SERIAL
@@ -87,12 +89,20 @@ async def test_diagnostics_redact_private_data_without_mutating_state(
         led_mode=None,
         power_management=None,
     )
-    mock_config_entry.runtime_data = SimpleNamespace(data=snapshot)
+    mock_config_entry.runtime_data = SimpleNamespace(
+        data=snapshot,
+        last_exception=TimeoutError("secret"),
+        last_update_success=False,
+        update_interval=None,
+    )
     before_entry = mock_config_entry.as_dict()
     before_snapshot = asdict(snapshot)
 
     result = await async_get_config_entry_diagnostics(hass, mock_config_entry)
 
+    assert result["health"]["has_snapshot"]
+    assert result["health"]["last_error_type"] == "TimeoutError"
+    assert "secret" not in str(result["health"])
     assert result["entry"]["unique_id"] == REDACTED
     assert result["entry"]["title"] == REDACTED
     assert result["entry"]["data"]["host"] == REDACTED
@@ -124,3 +134,15 @@ async def test_diagnostics_redact_private_data_without_mutating_state(
         assert data["source_state"] is None
     assert mock_config_entry.as_dict() == before_entry
     assert asdict(snapshot) == before_snapshot
+
+
+async def test_diagnostics_before_initial_setup(hass):
+    """Retrying entries have no runtime and must not expose configuration."""
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="devialet", data={"host": "private-host"})
+    entry.add_to_hass(hass)
+    report = await async_get_config_entry_diagnostics(hass, entry)
+    assert report["entry_state"] == entry.state.value
+    assert report["health"] == {"has_snapshot": False, "last_update_success": None}
+    assert "private-host" not in str(report)
